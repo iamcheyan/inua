@@ -480,6 +480,16 @@ show = "window"
 # model calls only run when you or a connected Console submit a task.
 enable = true
 
+# Answer with fewer tokens: shorter answers, only the last few turns of the
+# conversation sent each time, and fewer tool steps. The window's leaf
+# switch turns it on and off.
+eco = false
+
+# How much it says: "normal", "brief" (the point, at most a few lines, no
+# filler) or "detailed" (the reasoning, the edge cases and examples). The
+# window's Answers menu chooses too.
+reply = "normal"
+
 # The profile that answers, and the profiles tried in turn when it fails
 # (an outage, a rate limit). The window can switch to another profile for
 # a conversation.

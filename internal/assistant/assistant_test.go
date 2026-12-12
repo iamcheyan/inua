@@ -441,3 +441,44 @@ func TestElevateContract(t *testing.T) {
 		}
 	}
 }
+
+func TestModes(t *testing.T) {
+	model := &fakeModel{t: t}
+	for i := 0; i < 7; i++ {
+		model.replies = append(model.replies, reply{final: "ok"})
+	}
+	a := newTest(t, model, nil, nil)
+	if err := a.SetModes(true, "brief"); err != nil {
+		t.Fatal(err)
+	}
+	if eco, reply := a.Modes(); !eco || reply != "brief" {
+		t.Fatalf("modes %v %q", eco, reply)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	for _, q := range []string{"question one", "question two", "question three", "question four", "question five", "question six"} {
+		if _, err := a.Ask(ctx, q, Events{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, _ := json.Marshal(model.got[0]["messages"])
+	if !strings.Contains(string(first), "Lead with the direct answer") || !strings.Contains(string(first), "token saving") {
+		t.Errorf("the brief and eco policies are not in the prompt: %s", first)
+	}
+	// Eco keeps the last four turns: the first question is not sent again.
+	last, _ := json.Marshal(model.got[len(model.got)-1]["messages"])
+	if strings.Contains(string(last), "question one") || !strings.Contains(string(last), "question five") {
+		t.Errorf("eco did not trim the history: %s", last)
+	}
+	// Back to ordinary answers: the style policy goes, the history stays.
+	if err := a.SetModes(false, "normal"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Ask(ctx, "question seven", Events{}); err != nil {
+		t.Fatal(err)
+	}
+	final, _ := json.Marshal(model.got[len(model.got)-1]["messages"])
+	if strings.Contains(string(final), "Lead with the direct answer") || strings.Contains(string(final), "token saving") {
+		t.Errorf("the style policy stayed: %s", final)
+	}
+}

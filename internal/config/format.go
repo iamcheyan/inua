@@ -31,7 +31,7 @@ func Format(c Config) string {
 		c.Dock.Enable, c.Dock.Background, q(c.Dock.Position), c.Dock.Autohide, c.Dock.PerMonitor, c.Dock.Size, c.Dock.Drawer, list(c.Dock.Pinned),
 		c.Widgets.Enable, c.Widgets.Swipe, list(c.Widgets.Apps), widgetPlaces(c.Widgets.Places),
 		c.Voice.Enable, c.Voice.PushToTalk, q(c.Voice.Engine), q(c.Voice.Show),
-		c.Assistant.Enable, q(c.Assistant.Profile), list(c.Assistant.Fallback), q(c.Assistant.Decision), q(c.Assistant.Transcription),
+		c.Assistant.Enable, c.Assistant.Eco, q(c.Assistant.Reply), q(c.Assistant.Profile), list(c.Assistant.Fallback), q(c.Assistant.Decision), q(c.Assistant.Transcription),
 		list(c.Assistant.Tools), c.Assistant.AskBeforeChanges, c.Assistant.ElevatedCommands,
 		c.Assistant.ServeEnable, q(c.Assistant.ServeListen), aiProfiles(c.Assistant.Profiles),
 		q(c.Keyring.Folder), c.Keyring.Notify, q(c.Keyring.Untrusted), c.Keyring.LockAfter,
@@ -612,6 +612,16 @@ show = %s
 # inua's tools, run by Mister Morph. The shell starts it in the background;
 # model calls only run when you or a connected Console submit a task.
 enable = %t
+
+# Answer with fewer tokens: shorter answers, only the last few turns of the
+# conversation sent each time, and fewer tool steps. The window's leaf
+# switch turns it on and off.
+eco = %t
+
+# How much it says: "normal", "brief" (the point, at most a few lines, no
+# filler) or "detailed" (the reasoning, the edge cases and examples). The
+# window's Answers menu chooses too.
+reply = %s
 
 # The profile that answers, and the profiles tried in turn when it fails
 # (an outage, a rate limit). The window can switch to another profile for

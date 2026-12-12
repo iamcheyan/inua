@@ -93,6 +93,31 @@ ApplicationWindow assistant {
       orientation: vertical;
       spacing: 8;
 
+      // How it answers: how much it says, and whether to save tokens.
+      Box modes {
+        spacing: 8;
+
+        Label {
+          styles ["sub"]
+          label:  _("Answers");
+          xalign: 0;
+          hexpand: true;
+          valign: center;
+        }
+
+        DropDown reply {
+          valign: center;
+          tooltip-text:  _("How much it says: brief, normal or detailed");
+        }
+
+        ToggleButton eco {
+          styles ["plain"]
+          icon-name: "power-profile-power-saver-symbolic";
+          tooltip-text:  _("Save tokens: shorter answers, less of the conversation sent, fewer tool steps");
+          valign: center;
+        }
+      }
+
       Box {
         spacing: 8;
 

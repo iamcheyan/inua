@@ -7,7 +7,7 @@ msgstr ""
 
 #: cmd/inua-assistant/answer.go:36
 #: cmd/inua-assistant/transcribe.go:40
-#: internal/assistantui/assistantui.go:361
+#: internal/assistantui/assistantui.go:393
 #: internal/diskui/details.go:332
 #: internal/mailui/assist.go:43
 msgid "The assistant is turned off. Turn it on in Settings → AI."
@@ -1892,7 +1892,7 @@ msgid "Enter your password to run this command as administrator:\n\n%s"
 msgstr "輸入你的密碼，以系統管理員身分執行這條指令：\n\n%s"
 
 #: internal/asker/asker.go:212
-#: internal/assistantui/assistantui.go:729
+#: internal/assistantui/assistantui.go:875
 #: internal/ui/askpass.go:445
 #: internal/ui/portal_ask.go:60
 #: internal/ui/portal_ask.go:80
@@ -1901,24 +1901,24 @@ msgstr "輸入你的密碼，以系統管理員身分執行這條指令：\n\n%s
 msgid "Allow"
 msgstr "允許"
 
-#: internal/assistant/assistant.go:164
+#: internal/assistant/assistant.go:169
 msgid "Cannot read the saved keys: %s"
 msgstr "無法讀取已儲存的金鑰:%s"
 
-#: internal/assistant/assistant.go:172
+#: internal/assistant/assistant.go:177
 msgid "Cannot read the key of %s: %v"
 msgstr "無法讀取%[1]s的金鑰:%[2]v"
 
-#: internal/assistant/assistant.go:177
+#: internal/assistant/assistant.go:182
 #: internal/ui/settings_ai.go:1001
 msgid "Cannot read the Console token: %s"
 msgstr "無法讀取控制台令牌：%s"
 
-#: internal/assistant/assistant.go:183
+#: internal/assistant/assistant.go:188
 msgid "No API key for %s (%s): type one in Settings → AI."
 msgstr "%[1]s (%[2]s) 沒有 API 金鑰:在「設定」→「AI」中鍵入一個。"
 
-#: internal/assistant/assistant.go:645
+#: internal/assistant/assistant.go:733
 msgid "Remote Console: %s"
 msgstr "遠端控制台:%s"
 
@@ -1930,7 +1930,7 @@ msgstr "正在尋找工具：%s"
 msgid "Running a script with the tools"
 msgstr "正在用這些工具執行指令碼"
 
-#: internal/assistantui/assistantui.go:38
+#: internal/assistantui/assistantui.go:40
 #: internal/mailui/menubar.go:49
 #: ui/assistant.ui:35
 #: ui/settings.ui:3550
@@ -1938,35 +1938,63 @@ msgstr "正在用這些工具執行指令碼"
 msgid "Assistant"
 msgstr "助理"
 
-#: internal/assistantui/assistantui.go:45
+#: internal/assistantui/assistantui.go:47
 msgid "What is using the most CPU right now?"
 msgstr "目前CPU使用率最高的是什麼？"
 
-#: internal/assistantui/assistantui.go:46
+#: internal/assistantui/assistantui.go:48
 msgid "Turn on Focus and set the volume to 30%"
 msgstr "開啟 Focus 並將音量設定為 30%"
 
-#: internal/assistantui/assistantui.go:47
+#: internal/assistantui/assistantui.go:49
 msgid "What did I miss? Sum up my notifications"
 msgstr "我錯過了什麼？總結一下我的通知"
 
-#: internal/assistantui/assistantui.go:48
+#: internal/assistantui/assistantui.go:50
 msgid "Which devices on my tailnet are online?"
 msgstr "我的尾網上有哪些設備在線上？"
 
-#: internal/assistantui/assistantui.go:49
+#: internal/assistantui/assistantui.go:51
 msgid "What is the weather this afternoon in Kyoto?"
 msgstr "京都今天下午的天氣怎麼樣？"
 
-#: internal/assistantui/assistantui.go:171
+#: internal/assistantui/assistantui.go:163
+#: internal/assistantui/assistantui.go:512
+#: internal/filesui/archive.go:131
+#: internal/games/checkersnet/texts.go:34
+#: internal/gamesui/checkers.go:459
+msgid "Normal"
+msgstr "標準"
+
+#: internal/assistantui/assistantui.go:163
+msgid "Brief"
+msgstr ""
+
+#: internal/assistantui/assistantui.go:163
+msgid "Detailed"
+msgstr ""
+
+#: internal/assistantui/assistantui.go:189
 msgid "%s answers from here"
 msgstr "%s 從這裡回答"
 
-#: internal/assistantui/assistantui.go:422
+#: internal/assistantui/assistantui.go:459
 msgid "Could not start the Console endpoint: %s"
 msgstr "無法啟動控制台端點：%s"
 
-#: internal/assistantui/assistantui.go:523
+#: internal/assistantui/assistantui.go:516
+msgid "Eco mode: brief answers, less of the conversation sent."
+msgstr ""
+
+#: internal/assistantui/assistantui.go:518
+msgid "Eco mode: shorter answers, less of the conversation sent, fewer tool steps."
+msgstr ""
+
+#: internal/assistantui/assistantui.go:520
+msgid "Answers: %s."
+msgstr ""
+
+#: internal/assistantui/assistantui.go:668
 #: internal/lightui/clock.go:498
 #: internal/ui/alarms.go:108
 #: internal/vmui/menubar.go:43
@@ -1982,77 +2010,77 @@ msgstr "無法啟動控制台端點：%s"
 msgid "Stop"
 msgstr "停止"
 
-#: internal/assistantui/assistantui.go:530
+#: internal/assistantui/assistantui.go:675
 msgid "✕ Not done: %s"
 msgstr "✕ 未完成:%s"
 
-#: internal/assistantui/assistantui.go:541
+#: internal/assistantui/assistantui.go:686
 #: internal/mailui/settings.go:497
-#: ui/assistant.ui:202
+#: ui/assistant.ui:234
 msgid "Ask"
 msgstr "詢問"
 
-#: internal/assistantui/assistantui.go:546
+#: internal/assistantui/assistantui.go:692
 msgid "Stopped."
 msgstr "停止。"
 
-#: internal/assistantui/assistantui.go:549
+#: internal/assistantui/assistantui.go:695
 msgid "Something went wrong: %s"
 msgstr "出了點問題:%s"
 
-#: internal/assistantui/assistantui.go:552
+#: internal/assistantui/assistantui.go:698
 msgid "(no answer)"
 msgstr "(無人回應)"
 
-#: internal/assistantui/assistantui.go:563
+#: internal/assistantui/assistantui.go:709
 msgid "Voice input records with pw-cat, from PipeWire (pipewire-bin on Debian and Ubuntu, pipewire on Arch, pipewire-utils on Fedora)"
 msgstr "語音輸入用 PipeWire 的 pw-cat 錄音（Debian 和 Ubuntu 上是 pipewire-bin，Arch 上是 pipewire，Fedora 上是 pipewire-utils）"
 
-#: internal/assistantui/assistantui.go:565
+#: internal/assistantui/assistantui.go:711
 #: internal/ui/settings_ai.go:730
-#: ui/assistant.ui:193
+#: ui/assistant.ui:225
 msgid "Voice input"
 msgstr "語音輸入"
 
-#: internal/assistantui/assistantui.go:573
-#: internal/assistantui/assistantui.go:637
+#: internal/assistantui/assistantui.go:719
+#: internal/assistantui/assistantui.go:783
 msgid "Cannot record: %s"
 msgstr "無法錄音：%s"
 
-#: internal/assistantui/assistantui.go:587
+#: internal/assistantui/assistantui.go:733
 msgid "Stop and transcribe"
 msgstr "停止並轉為文字"
 
-#: internal/assistantui/assistantui.go:639
+#: internal/assistantui/assistantui.go:785
 msgid "The assistant is not set up."
 msgstr "助理尚未設定。"
 
-#: internal/assistantui/assistantui.go:643
+#: internal/assistantui/assistantui.go:789
 msgid "Cannot transcribe: %s"
 msgstr "無法轉為文字：%s"
 
-#: internal/assistantui/assistantui.go:655
+#: internal/assistantui/assistantui.go:801
 msgid "No speech was heard."
 msgstr "沒有聽到說話。"
 
-#: internal/assistantui/assistantui.go:729
+#: internal/assistantui/assistantui.go:875
 msgid "Don't"
 msgstr "拒絕"
 
-#: internal/assistantui/assistantui.go:750
+#: internal/assistantui/assistantui.go:896
 msgid "Not allowed"
 msgstr "不允許"
 
-#: internal/assistantui/assistantui.go:752
+#: internal/assistantui/assistantui.go:898
 msgid "Canceled"
 msgstr "已取消"
 
-#: internal/assistantui/assistantui.go:754
+#: internal/assistantui/assistantui.go:900
 #: ui/settings.ui:5393
 msgid "Allowed"
 msgstr "允許"
 
-#: internal/assistantui/assistantui.go:788
+#: internal/assistantui/assistantui.go:934
 #: internal/diskui/details.go:581
 #: internal/filesui/window.go:841
 #: internal/gamesui/lobbyhost.go:169
@@ -2075,15 +2103,15 @@ msgstr "允許"
 msgid "Copy"
 msgstr "複製"
 
-#: internal/assistantui/assistantui.go:796
+#: internal/assistantui/assistantui.go:942
 msgid "Clipboard is unavailable."
 msgstr "剪貼簿無法使用。"
 
-#: internal/assistantui/assistantui.go:867
+#: internal/assistantui/assistantui.go:1013
 msgid "TRY"
 msgstr "嘗試"
 
-#: internal/assistantui/assistantui.go:912
+#: internal/assistantui/assistantui.go:1058
 #: internal/connectui/menubar.go:26
 #: internal/diskui/details.go:49
 #: internal/diskui/menubar.go:33
@@ -2098,12 +2126,12 @@ msgid "File"
 msgid_plural "Files"
 msgstr[0] "檔案"
 
-#: internal/assistantui/assistantui.go:913
+#: internal/assistantui/assistantui.go:1059
 #: ui/assistant.ui:73
 msgid "New conversation"
 msgstr "新對話"
 
-#: internal/assistantui/assistantui.go:914
+#: internal/assistantui/assistantui.go:1060
 #: internal/connectui/menubar.go:27
 #: internal/diskui/menubar.go:36
 #: internal/gamesui/menubar.go:37
@@ -2116,7 +2144,7 @@ msgstr "新對話"
 msgid "Close Window"
 msgstr "關閉窗口"
 
-#: internal/assistantui/assistantui.go:916
+#: internal/assistantui/assistantui.go:1062
 #: internal/diskui/menubar.go:38
 #: internal/lightui/clock.go:404
 #: internal/termui/menubar.go:31
@@ -2126,11 +2154,11 @@ msgstr "關閉窗口"
 msgid "Edit"
 msgstr "編輯"
 
-#: internal/assistantui/assistantui.go:917
+#: internal/assistantui/assistantui.go:1063
 msgid "Clear conversation"
 msgstr ""
 
-#: internal/assistantui/assistantui.go:919
+#: internal/assistantui/assistantui.go:1065
 #: internal/connectui/menubar.go:29
 #: internal/diskui/menubar.go:41
 #: internal/gamesui/menubar.go:33
@@ -2144,7 +2172,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: internal/assistantui/assistantui.go:920
+#: internal/assistantui/assistantui.go:1066
 #: ui/assistant.ui:63
 msgid "AI settings"
 msgstr "AI設置"
@@ -3420,12 +3448,6 @@ msgstr "壓縮率"
 #: internal/filesui/archive.go:131
 msgid "Fast"
 msgstr "快速"
-
-#: internal/filesui/archive.go:131
-#: internal/games/checkersnet/texts.go:34
-#: internal/gamesui/checkers.go:459
-msgid "Normal"
-msgstr "標準"
 
 #: internal/filesui/archive.go:131
 msgid "Smallest"
@@ -13732,7 +13754,7 @@ msgstr "正在聽… 點擊停止"
 #: internal/shell/status.go:48
 #: internal/ui/dictation.go:156
 #: internal/ui/voice_page.go:361
-#: ui/assistant.ui:172
+#: ui/assistant.ui:204
 msgid "Transcribing…"
 msgstr "正在轉為文字…"
 
@@ -16121,6 +16143,7 @@ msgid "No key yet: this profile is skipped"
 msgstr "尚未設定金鑰，將略過此設定"
 
 #: internal/ui/settings_ai.go:722
+#: ui/assistant.ui:134
 msgid "Answers"
 msgstr "回答"
 
@@ -18938,11 +18961,19 @@ msgstr "誰回答"
 msgid "Open AI Settings"
 msgstr "開啟AI設置"
 
-#: ui/assistant.ui:132
+#: ui/assistant.ui:143
+msgid "How much it says: brief, normal or detailed"
+msgstr ""
+
+#: ui/assistant.ui:152
+msgid "Save tokens: shorter answers, less of the conversation sent, fewer tool steps"
+msgstr ""
+
+#: ui/assistant.ui:164
 msgid "Ask, or tell me what to do"
 msgstr "詢問，或告訴我該怎麼做"
 
-#: ui/assistant.ui:181
+#: ui/assistant.ui:213
 msgid "Discard the recording"
 msgstr "放棄錄音"
 

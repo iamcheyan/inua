@@ -7,11 +7,13 @@ package assistantui
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -49,6 +51,9 @@ var suggestions = []string{
 	i18n.M("What is the weather this afternoon in Kyoto?"),
 }
 
+// replyModes is the Answers menu's order, as assistant.SetModes names them.
+var replyModes = []string{"normal", "brief", "detailed"}
+
 // The conversation owns these widgets; reset and shutdown drop the lookup.
 type message struct {
 	row     *gtk.Box
@@ -58,20 +63,25 @@ type message struct {
 }
 
 type view struct {
-	c          *appui.Ctx
-	win        *gtk.ApplicationWindow
-	menu       *appui.MenuBar
-	ctx        context.Context
-	background bool
-	enabled    bool
-	model      gtk.Label
-	notice     gtk.Label
-	noticeBx   gtk.Box
-	profile    gtk.DropDown
-	talk       gtk.Box
-	scroll     gtk.ScrolledWindow
-	question   gtk.Entry
-	send       gtk.Button
+	c            *appui.Ctx
+	win          *gtk.ApplicationWindow
+	menu         *appui.MenuBar
+	ctx          context.Context
+	background   bool
+	enabled      bool
+	model        gtk.Label
+	notice       gtk.Label
+	noticeBx     gtk.Box
+	profile      gtk.DropDown
+	talk         gtk.Box
+	modes        gtk.Box
+	eco          gtk.ToggleButton
+	reply        gtk.DropDown
+	settingModes bool
+
+	scroll   gtk.ScrolledWindow
+	question gtk.Entry
+	send     gtk.Button
 
 	// Voice input: the microphone, and in the question's place the
 	// recording, then its transcription.
@@ -101,6 +111,8 @@ type view struct {
 	messages  map[uintptr]*message // by Copy button, using one shared callback
 
 	onSend, onReset, onCard, onSuggestion func(gtk.Button)
+	onEco                                 func(gtk.ToggleButton)
+	onReply                               func(uintptr, uintptr, uintptr)
 	onCopy                                func(gtk.Button)
 	onVoice, onVoiceDiscard               func(gtk.Button)
 	onVoiceTick                           glib.SourceFunc
@@ -129,6 +141,9 @@ func (v *view) Build(c *appui.Ctx) *gtk.ApplicationWindow {
 	ui.Get("notice", &v.notice)
 	ui.Get("notice_box", &v.noticeBx)
 	ui.Get("profile", &v.profile)
+	ui.Get("modes", &v.modes)
+	ui.Get("eco", &v.eco)
+	ui.Get("reply", &v.reply)
 	ui.Get("settings", &settings)
 	ui.Get("open_settings", &openSettings)
 	ui.Get("talk", &v.talk)
@@ -145,6 +160,9 @@ func (v *view) Build(c *appui.Ctx) *gtk.ApplicationWindow {
 	ui.Get("voice_wave", &v.voWave)
 	ui.Get("voice_error", &v.voErr)
 	ui.Close()
+	list := gtk.NewStringList([]string{i18n.T("Normal"), i18n.T("Brief"), i18n.T("Detailed")})
+	v.reply.SetModel(list)
+	list.Unref()
 	v.wave = gtkx.NewWave(waveHeight)
 	v.wave.Widget.AddCssClass("as-voice-wave")
 	v.wave.Widget.SetHexpand(true)
@@ -175,6 +193,18 @@ func (v *view) Build(c *appui.Ctx) *gtk.ApplicationWindow {
 		if win.IsActive() {
 			v.refresh()
 		}
+	}
+	v.onEco = func(gtk.ToggleButton) {
+		if v.settingModes {
+			return
+		}
+		v.applyModes(v.eco.GetActive(), v.replyMode(), true)
+	}
+	v.onReply = func(uintptr, uintptr, uintptr) {
+		if v.settingModes {
+			return
+		}
+		v.applyModes(v.eco.GetActive(), v.replyMode(), true)
 	}
 	v.onActivate = func(gtk.Entry) { v.submit() }
 	v.onReset = func(gtk.Button) { v.newConversation() }
@@ -273,6 +303,8 @@ func (v *view) Build(c *appui.Ctx) *gtk.ApplicationWindow {
 	c.App.AddAction(background)
 	background.Unref()
 	v.send.ConnectClicked(&v.onSend)
+	v.eco.ConnectToggled(&v.onEco)
+	gtkx.ConnectNotify(&v.reply, "selected", &v.onReply)
 	v.voice.ConnectClicked(&v.onVoice)
 	v.voiceDiscard.ConnectClicked(&v.onVoiceDiscard)
 	settings.ConnectClicked(&v.onSettings)
@@ -372,6 +404,10 @@ func (v *view) setUp() {
 		say(err.Error())
 		return
 	}
+	// The window's own switches, as left the last time.
+	if eco, reply, ok := savedModes(); ok {
+		set.Eco, set.Reply = eco, reply
+	}
 	// inua's tools come from its MCP server, this program with --mcp, as
 	// for agents (docs/feat/mcp.md).
 	exe, err := os.Executable()
@@ -398,6 +434,7 @@ func (v *view) setUp() {
 	list.Unref()
 	v.profile.SetSelected(0)
 	v.profile.SetVisible(len(v.names) > 1)
+	v.syncModes()
 	v.voice.SetVisible(v.as.Transcribes() || v.rec != nil)
 	if v.rec == nil {
 		v.voice.SetSensitive(record.Available())
@@ -425,6 +462,113 @@ func (v *view) setUp() {
 				}
 			})
 		}()
+	}
+}
+
+// replyMode is the Answers menu's choice, as assistant.SetModes names it.
+func (v *view) replyMode() string {
+	i := int(v.reply.GetSelected())
+	if i < 0 || i >= len(replyModes) {
+		return "normal"
+	}
+	return replyModes[i]
+}
+
+// syncModes shows the assistant's modes in the two controls, without
+// calling back into it.
+func (v *view) syncModes() {
+	v.settingModes = true
+	eco, reply := false, "normal"
+	if v.as != nil {
+		eco, reply = v.as.Modes()
+	}
+	v.eco.SetActive(eco)
+	v.reply.SetSelected(uint32(max(slices.Index(replyModes, reply), 0)))
+	v.settingModes = false
+}
+
+// applyModes changes how the assistant answers; the runtime is made again
+// for the new system prompt and step limit.
+func (v *view) applyModes(eco bool, reply string, say bool) {
+	if v.as == nil || v.running {
+		v.syncModes()
+		return
+	}
+	if err := v.as.SetModes(eco, reply); err != nil {
+		v.line("as-error", err.Error())
+		v.syncModes()
+		return
+	}
+	saveModes(eco, reply)
+	if say {
+		v.toolLine(modeLine(eco, reply))
+	}
+}
+
+// modeLine says what the switches changed.
+func modeLine(eco bool, reply string) string {
+	name := i18n.T(map[string]string{"brief": "Brief", "detailed": "Detailed"}[reply])
+	if name == "" {
+		name = i18n.T("Normal")
+	}
+	switch {
+	case eco && reply == "brief":
+		return i18n.T("Eco mode: brief answers, less of the conversation sent.")
+	case eco:
+		return i18n.T("Eco mode: shorter answers, less of the conversation sent, fewer tool steps.")
+	default:
+		return i18n.Tf("Answers: %s.", name)
+	}
+}
+
+type savedModeSet struct {
+	Eco   bool   `json:"eco"`
+	Reply string `json:"reply"`
+}
+
+// modesFile is where the two switches are kept between starts, beside the
+// other state in $XDG_STATE_HOME/inua.
+func modesFile() string {
+	dir := os.Getenv("XDG_STATE_HOME")
+	if dir == "" {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(dir, "inua", "assistant-modes.json")
+}
+
+func savedModes() (eco bool, reply string, ok bool) {
+	fi, err := os.Stat(modesFile())
+	if err != nil {
+		return false, "normal", false
+	}
+	// A config.toml newer than the switches was edited by hand (or saved
+	// by the settings window) and is what the user meant.
+	if ci, err := os.Stat(config.DefaultPath()); err == nil && ci.ModTime().After(fi.ModTime()) {
+		return false, "normal", false
+	}
+	var m savedModeSet
+	b, err := os.ReadFile(modesFile())
+	if err != nil || json.Unmarshal(b, &m) != nil {
+		return false, "normal", false
+	}
+	if !slices.Contains(config.AIReplies, m.Reply) {
+		m.Reply = "normal"
+	}
+	return m.Eco, m.Reply, true
+}
+
+func saveModes(eco bool, reply string) {
+	b, err := json.Marshal(savedModeSet{Eco: eco, Reply: reply})
+	if err != nil {
+		return
+	}
+	path := modesFile()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return
+	}
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		log.Printf("assistant: modes: %v", err)
 	}
 }
 
@@ -520,6 +664,7 @@ func (v *view) ask(q string) {
 	v.answer = v.line("as-answer", "")
 	v.answer.text.SetText("…") // waiting is not an answer to copy
 	v.running = true
+	v.modes.SetSensitive(false)
 	v.send.SetLabel(i18n.T("Stop"))
 	ctx, cancel := context.WithCancel(v.ctx)
 	v.cancel = cancel
@@ -541,6 +686,7 @@ func (v *view) ask(q string) {
 			v.send.SetLabel(i18n.T("Ask"))
 			v.send.SetSensitive(v.rec == nil)
 			v.profile.SetSensitive(true)
+			v.modes.SetSensitive(true)
 			switch {
 			case errors.Is(err, context.Canceled):
 				v.setAnswer(cmp.Or(answer, i18n.T("Stopped.")))

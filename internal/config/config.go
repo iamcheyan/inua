@@ -372,6 +372,13 @@ func ValidKeys(s string) bool { return s == "" || keysRe.MatchString(s) }
 // Assistant is the agent in inua-assistant (docs/feat/assistant.md).
 type Assistant struct {
 	Enable bool `toml:"enable"`
+	// Eco answers with fewer tokens: shorter answers, less of the
+	// conversation sent each time, and fewer tool steps. The window has a
+	// switch for it too.
+	Eco bool `toml:"eco"`
+	// Reply is how much it says: "normal", "brief" (the point, at most a
+	// few lines, no filler) or "detailed". The window has a switch too.
+	Reply string `toml:"reply"`
 	// Profile names the profile that answers; the window can switch to
 	// another for a conversation.
 	Profile string `toml:"profile"`
@@ -691,6 +698,10 @@ func (a Assistant) TranscriptionProfile() string {
 // AssistantTools are the built-in tools the assistant may add; all but
 // read_file by default. read_file and bash ask before each use.
 var AssistantTools = []string{"web_search", "url_fetch", "read_file", "bash"}
+
+// AIReplies are how much the assistant says: ordinary answers, the point
+// alone, or the reasoning and the edge cases too.
+var AIReplies = []string{"normal", "brief", "detailed"}
 
 // Keyring is inua-keyring, the Secret Service kept in pass
 // (docs/feat/keyring.md).
@@ -1013,7 +1024,7 @@ func Default() Config {
 			{Action: "shot-area-silent", Keys: "Print", Replaces: []string{"Print"}},
 			{Action: "shot-area", Keys: "CTRL+Print", Replaces: []string{"CTRL+Print"}},
 		},
-		Assistant: Assistant{Enable: true, Profile: "openai", Tools: []string{"web_search", "url_fetch", "bash"}, AskBeforeChanges: true, ElevatedCommands: true, ServeListen: "127.0.0.1:8794",
+		Assistant: Assistant{Enable: true, Reply: "normal", Profile: "openai", Tools: []string{"web_search", "url_fetch", "bash"}, AskBeforeChanges: true, ElevatedCommands: true, ServeListen: "127.0.0.1:8794",
 			Profiles: []AIProfile{{Name: "openai", Provider: "openai", Model: "gpt-5.2"}}},
 		Keyring: Keyring{Folder: "inua-keyring", Untrusted: "allow"},
 		MCP:     MCP{Policy: "ask"},
@@ -1129,6 +1140,7 @@ func (c *Config) validate() []string {
 		w = append(w, fmt.Sprintf("assistant.tools %q: want one of %s; leaving it out", t, strings.Join(AssistantTools, ", ")))
 		return true
 	})
+	oneOf("assistant.reply", &c.Assistant.Reply, d.Assistant.Reply, AIReplies...)
 	keywords := map[string]bool{}
 	c.Launcher.Quicklinks = slices.DeleteFunc(c.Launcher.Quicklinks, func(l Quicklink) bool {
 		var why string

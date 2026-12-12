@@ -71,6 +71,8 @@ type Settings struct {
 	Missing          []string  // profiles left out for want of a key
 	Tools            []string  // Mister Morph's built-ins to add
 	AskBeforeChanges bool
+	Eco              bool   // shorter answers, less history, fewer steps
+	Reply            string // "normal", "brief" or "detailed"
 	Elevated         bool   // config.Assistant.ElevatedCommands
 	Askpass          string // what sudo asks an elevated command's password with: inua-askpass, "" for Mister Morph's helper
 	StateDir         string // Mister Morph's files; empty for inua's defaults
@@ -94,7 +96,10 @@ var keyless = []string{"openai_chat_compatible", "openai_response_compatible", "
 // Quick choices go to the profile for them, else to the first with a key
 // that makes them.
 func SettingsFrom(c config.Assistant, saved map[string]string) (Settings, error) {
-	s := Settings{Tools: c.Tools, AskBeforeChanges: c.AskBeforeChanges, Elevated: c.ElevatedCommands, Askpass: beside("inua-askpass")}
+	s := Settings{Tools: c.Tools, AskBeforeChanges: c.AskBeforeChanges, Eco: c.Eco, Reply: c.Reply, Elevated: c.ElevatedCommands, Askpass: beside("inua-askpass")}
+	if !slices.Contains(config.AIReplies, s.Reply) {
+		s.Reply = "normal"
+	}
 	if c.ServeEnable {
 		s.ServeListen = strings.TrimSpace(c.ServeListen)
 		if _, _, err := net.SplitHostPort(s.ServeListen); err != nil {
@@ -213,6 +218,7 @@ type Assistant struct {
 	profile string // the profile answering this conversation
 	rt      *integration.Runtime
 	reg     *tools.Registry
+	own     []desk.Tool // inua's tools, for a rebuilt runtime
 	approve Approver
 
 	mu      sync.Mutex
@@ -231,6 +237,30 @@ asks from the launcher or your window; answer in their language, briefly, in pla
 - Some tools ask the user first. If they decline, say so and do not try another way.
 - Read only what the question needs; say which device or window you mean by its name.`
 
+// briefPrompt and detailedPrompt set how much the answer says. Short
+// English with a length anchor works better than "be simple" on small
+// models, which otherwise fill the answer with greetings and repetition.
+const briefPrompt = `[[ inua: answer style ]]
+Reply concisely in the user's language. Lead with the direct answer. Use at most 5 short lines or
+bullets unless code is explicitly requested. No greetings, filler, repetition, or closing remarks.`
+
+const detailedPrompt = `[[ inua: answer style ]]
+Reply thoroughly in the user's language. Explain the reasoning, the key details and the edge
+cases, with concrete examples or exact file and line references when relevant. Use clear structure.`
+
+// ecoPrompt saves tokens: a short answer with no restating, and fewer tool
+// rounds.
+const ecoPrompt = `[[ inua: token saving ]]
+Save the user's tokens. Answer as briefly as the question allows. Never restate the question or
+repeat an earlier answer. Read only what the question needs, and prefer one tool call to several.
+Do not narrate what you are about to do.`
+
+// ecoHistory is how many messages of the conversation eco mode sends.
+const ecoHistory = 8
+
+// ecoSteps is how many model turns a question may take in eco mode.
+const ecoSteps = 8
+
 // elevatedPrompt is added while bash may run a command as root: sudo has no
 // terminal here to ask for a password, so sudo itself always fails.
 const elevatedPrompt = `[[ inua: administrator rights ]]
@@ -241,6 +271,20 @@ const elevatedPrompt = `[[ inua: administrator rights ]]
 // New makes a conversation with inua's tools (own) added to the built-ins
 // the settings name.
 func New(set Settings, own []desk.Tool, approve Approver) (*Assistant, error) {
+	if len(set.Profiles) == 0 {
+		return nil, fmt.Errorf("assistant: no profile")
+	}
+	a := &Assistant{set: set, own: own, approve: approve, profile: set.Profiles[0].Name, topic: newTopic()}
+	if err := a.build(); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// build makes the runtime from the settings afresh, for New and for a
+// change of the answer modes.
+func (a *Assistant) build() error {
+	set := a.set
 	data, _ := os.UserHomeDir()
 	stateDir := cmp.Or(set.StateDir, filepath.Join(cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(data, ".local", "share")), "inua", "assistant"))
 	cacheDir := set.CacheDir
@@ -253,7 +297,7 @@ func New(set Settings, own []desk.Tool, approve Approver) (*Assistant, error) {
 	}
 	for _, d := range []string{stateDir, cacheDir} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	cfg := integration.DefaultConfig()
@@ -266,9 +310,6 @@ func New(set Settings, own []desk.Tool, approve Approver) (*Assistant, error) {
 		cfg.BuiltinToolNames = []string{"-"}
 	} else {
 		cfg.BuiltinToolNames = append(slices.Clone(set.Tools), "plan_create")
-	}
-	if len(set.Profiles) == 0 {
-		return nil, fmt.Errorf("assistant: no profile")
 	}
 	// The first profile is also Mister Morph's default (llm.*); every one
 	// is a named profile, and the main loop's route falls back in turn.
@@ -318,8 +359,12 @@ func New(set Settings, own []desk.Tool, approve Approver) (*Assistant, error) {
 	case beside("inua-pinentry") != "":
 		cfg.Set("tools.bash.elevation.dialog", beside("inua-pinentry"))
 	}
-	if set.MaxSteps > 0 {
-		cfg.Set("max_steps", set.MaxSteps)
+	maxSteps := set.MaxSteps
+	if set.Eco && (maxSteps <= 0 || maxSteps > ecoSteps) {
+		maxSteps = ecoSteps
+	}
+	if maxSteps > 0 {
+		cfg.Set("max_steps", maxSteps)
 	}
 	cfg.Set("server.listen", set.ServeListen)
 	cfg.Set("server.auth_token", set.ServeToken)
@@ -332,28 +377,37 @@ func New(set Settings, own []desk.Tool, approve Approver) (*Assistant, error) {
 		}})
 	}
 	cfg.AddPromptBlock(prompt)
+	switch set.Reply {
+	case "brief":
+		cfg.AddPromptBlock(briefPrompt)
+	case "detailed":
+		cfg.AddPromptBlock(detailedPrompt)
+	}
+	if set.Eco {
+		cfg.AddPromptBlock(ecoPrompt)
+	}
 	if elevated {
 		cfg.AddPromptBlock(elevatedPrompt)
 	}
 	rt, err := integration.NewChecked(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("assistant: %w", err)
+		return fmt.Errorf("assistant: %w", err)
 	}
-	a := &Assistant{set: set, rt: rt, approve: approve, profile: first.Name, topic: newTopic()}
-	a.reg = rt.NewRegistry()
+	reg := rt.NewRegistry()
 	// Every tool, built-in or inua's, goes through wrap: the window sees it
 	// start, and changes wait for the user.
-	for _, t := range a.reg.All() {
-		if err := a.reg.Replace(&wrapped{a: a, name: t.Name(), risk: builtinRisk(t.Name()), inner: t}); err != nil {
-			return nil, err
+	for _, t := range reg.All() {
+		if err := reg.Replace(&wrapped{a: a, name: t.Name(), risk: builtinRisk(t.Name()), inner: t}); err != nil {
+			return err
 		}
 	}
-	for _, t := range own {
-		if err := a.reg.Register(&wrapped{a: a, name: t.Name, risk: t.Risk, inner: inuaTool{t}, describe: t.Describe}); err != nil {
-			return nil, fmt.Errorf("assistant: tool %s: %w", t.Name, err)
+	for _, t := range a.own {
+		if err := reg.Register(&wrapped{a: a, name: t.Name, risk: t.Risk, inner: inuaTool{t}, describe: t.Describe}); err != nil {
+			return fmt.Errorf("assistant: tool %s: %w", t.Name, err)
 		}
 	}
-	return a, nil
+	a.rt, a.reg = rt, reg
+	return nil
 }
 
 // profile is the profile named, or false.
@@ -425,6 +479,37 @@ func (a *Assistant) UseProfile(name string) error {
 		return fmt.Errorf("assistant: %s makes quick choices only; it does not answer", name)
 	}
 	a.profile = name
+	return nil
+}
+
+// Modes reports how the answers are kept short: eco, and how much it says.
+func (a *Assistant) Modes() (eco bool, reply string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.set.Eco, a.set.Reply
+}
+
+// SetModes changes eco and the answer style; the system prompt and the
+// step limit change with them, so the runtime is made again. It is refused
+// while an answer runs.
+func (a *Assistant) SetModes(eco bool, reply string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.busy {
+		return ErrBusy
+	}
+	if !slices.Contains(config.AIReplies, reply) {
+		reply = "normal"
+	}
+	if a.set.Eco == eco && a.set.Reply == reply {
+		return nil
+	}
+	oldEco, oldReply := a.set.Eco, a.set.Reply
+	a.set.Eco, a.set.Reply = eco, reply
+	if err := a.build(); err != nil {
+		a.set.Eco, a.set.Reply = oldEco, oldReply
+		return err
+	}
 	return nil
 }
 
@@ -531,6 +616,9 @@ func (a *Assistant) Ask(ctx context.Context, question string, ev Events) (string
 	}
 	a.busy = true
 	history := slices.Clone(a.history)
+	if a.set.Eco && len(history) > ecoHistory {
+		history = history[len(history)-ecoHistory:]
+	}
 	profile := a.profile
 	reg := a.reg
 	topic := a.topic
